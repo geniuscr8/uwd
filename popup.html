@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ultimate Website Downloader</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d1019;
+      --surface:   #161a26;
+      --surface2:  #1e2332;
+      --surface3:  #272e44;
+      --border:    #2c3350;
+      --accent:    #6366f1;
+      --accent-2:  #818cf8;
+      --green:     #4ade80;
+      --red:       #f87171;
+      --amber:     #fbbf24;
+      --text:      #e6e9f2;
+      --muted:     #8a93ad;
+      --radius:    10px;
+      --focus:     0 0 0 3px rgba(129, 140, 248, .4);
+    }
+
+    html, body { background: var(--bg); }
+    body {
+      width: 420px;
+      min-height: 360px;
+      font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: none; box-shadow: var(--focus);
+    }
+    .hidden { display: none !important; }
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 16px;
+      background: linear-gradient(180deg, var(--surface), var(--bg));
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      display: grid; place-items: center; font-size: 17px;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, .35);
+    }
+    .title { font-weight: 700; font-size: 14px; }
+    .sub   { font-size: 11px; color: var(--muted); }
+    .badge {
+      margin-left: auto; font-size: 10px; font-weight: 600;
+      padding: 2px 8px; border-radius: 99px;
+      background: var(--surface2); color: var(--accent-2); border: 1px solid var(--border);
+    }
+
+    /* ── Site + session card ── */
+    .site {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+    }
+    .site-icon { width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0; }
+    .site-host {
+      flex: 1; min-width: 0; font-weight: 600;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .pill {
+      font-size: 11px; padding: 3px 9px; border-radius: 99px; white-space: nowrap;
+      border: 1px solid var(--border); background: var(--surface2); color: var(--muted);
+    }
+    .pill.ok   { color: var(--green); border-color: #22c55e55; background: #14532d33; }
+    .pill.warn { color: var(--amber); border-color: #fbbf2466; background: #78350f33; }
+    .icon-btn {
+      width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+      border: 1px solid var(--border); background: var(--surface2);
+      display: grid; place-items: center;
+    }
+    .icon-btn:hover { border-color: var(--accent); }
+
+    /* ── Presets ── */
+    .presets {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      padding: 12px 16px 2px;
+    }
+    .preset {
+      padding: 8px 4px; border-radius: 9px; text-align: center;
+      border: 1px solid var(--border); background: var(--surface);
+      font-size: 12px; font-weight: 600; line-height: 1.2;
+      transition: border-color .15s, background .15s;
+    }
+    .preset small { display: block; margin-top: 2px; font-size: 10px; font-weight: 400; color: var(--muted); }
+    .preset:hover { border-color: var(--accent); }
+    .preset.active { border-color: var(--accent); background: #312e8155; }
+
+    /* ── Notification ── */
+    .notice {
+      margin: 10px 16px 0; padding: 8px 10px; border-radius: var(--radius);
+      font-size: 12px; border: 1px solid transparent;
+    }
+    .notice.success { background: #14532d40; border-color: #22c55e44; color: #86efac; }
+    .notice.error   { background: #7f1d1d40; border-color: #ef444444; color: #fca5a5; }
+    .notice.info    { background: #1e1b4b55; border-color: #6366f144; color: var(--accent-2); }
+
+    /* ── Cards (run / result) ── */
+    .card {
+      margin: 12px 16px 0; padding: 12px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .card-title { font-weight: 700; font-size: 13px; }
+    .phase {
+      flex: 1; min-width: 0; font-size: 12px; color: var(--muted);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+    }
+    .percent { font-weight: 700; color: var(--accent-2); font-variant-numeric: tabular-nums; font-size: 14px; }
+    .bar { height: 7px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
+    .bar > div {
+      height: 100%; width: 0;
+      background: linear-gradient(90deg, #6366f1, #a78bfa);
+      border-radius: 99px; transition: width .35s ease;
+    }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+    .stat {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 6px 4px; text-align: center;
+    }
+    .stat b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .stat span { font-size: 10px; color: var(--muted); }
+    .stat.err b { color: var(--red); }
+    .timing {
+      display: flex; justify-content: space-between; margin-top: 8px;
+      font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1; padding: 9px 10px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface2);
+      font-weight: 600; font-size: 12px;
+      transition: border-color .15s, background .15s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn.danger { color: var(--red); }
+    .btn.danger.armed { background: #7f1d1d66; border-color: var(--red); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-2); border-color: var(--accent-2); }
+    .btn.ghost { background: transparent; }
+
+    .summary { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .warn-list { list-style: none; display: grid; gap: 6px; margin-bottom: 8px; }
+    .warn-list li {
+      font-size: 12px; padding: 7px 9px; border-radius: 8px;
+      background: #78350f33; border: 1px solid #fbbf2455; color: #fde68a;
+    }
+    .link-btn {
+      background: none; border: 0; padding: 0; color: var(--accent-2);
+      font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+    }
+    .err-list {
+      margin-top: 8px; max-height: 150px; overflow: auto;
+      border: 1px solid var(--border); border-radius: 9px; background: var(--surface2);
+    }
+    .err-item { padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: 11px; }
+    .err-item:last-child { border-bottom: 0; }
+    .err-item .u { word-break: break-all; }
+    .err-item .m { color: var(--red); margin-top: 2px; }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex; margin: 14px 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      flex: 1; padding: 9px 2px; background: none; border: 0;
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+      color: var(--muted); font-size: 12px; font-weight: 600;
+      transition: color .15s, border-color .15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .panel { display: none; padding: 14px 16px 4px; }
+    .panel.active { display: block; }
+
+    .field { margin-bottom: 14px; }
+    .lbl { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 5px; }
+    .hint code { color: var(--accent-2); font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; }
+    .range-row { display: flex; align-items: center; gap: 10px; }
+    .range-row input { flex: 1; }
+    .range-value {
+      min-width: 88px; text-align: right; font-size: 12px; font-weight: 600;
+      font-variant-numeric: tabular-nums; color: var(--accent-2);
+    }
+
+    input[type="text"], input[type="url"], input[type="number"], select, textarea {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 10px; font-size: 12px; outline: none;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    select { cursor: pointer; }
+    textarea { resize: vertical; min-height: 56px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
+    input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+
+    /* ── Toggles ── */
+    .toggle-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 9px 0; border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    .toggle-row:last-child { border-bottom: 0; }
+    .toggle-row .txt { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; }
+    .toggle-row .txt small { display: block; margin-top: 1px; font-size: 11px; font-weight: 400; color: var(--muted); }
+    .switch { position: relative; display: inline-block; flex: 0 0 34px; height: 20px; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: var(--surface3);
+      border: 1px solid var(--border); border-radius: 99px; transition: background .2s, border-color .2s;
+    }
+    .slider::before {
+      content: ''; position: absolute; left: 2px; top: 2px;
+      width: 14px; height: 14px; border-radius: 50%; background: var(--muted);
+      transition: transform .2s, background .2s;
+    }
+    .switch input:checked + .slider { background: var(--accent); border-color: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(14px); background: #fff; }
+    .switch input:focus-visible + .slider { box-shadow: var(--focus); }
+
+    /* ── Session tab ── */
+    .session-box {
+      padding: 10px; border-radius: 10px; background: var(--surface);
+      border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .session-box .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; min-height: 22px; }
+    .chip {
+      font-size: 11px; padding: 2px 8px; border-radius: 99px;
+      background: var(--surface2); border: 1px solid var(--border);
+      font-family: ui-monospace, Menlo, monospace; color: var(--muted);
+    }
+    .chip.key { color: var(--green); border-color: #22c55e55; }
+    .session-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+    /* ── Footer ── */
+    .footer {
+      position: sticky; bottom: 0; padding: 12px 16px 14px; margin-top: 14px;
+      background: linear-gradient(0deg, var(--bg) 70%, rgba(13, 16, 25, 0));
+    }
+    .start {
+      width: 100%; padding: 12px; border-radius: 11px; border: 0;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff; font-weight: 700; font-size: 14px;
+      box-shadow: 0 6px 18px rgba(99, 102, 241, .3);
+      transition: transform .1s, opacity .15s;
+    }
+    .start:hover:not(:disabled) { transform: translateY(-1px); }
+    .start:active:not(:disabled) { transform: scale(.98); }
+    .start:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <div class="logo" aria-hidden="true">⬇️</div>
+  <div>
+    <div class="title">Ultimate Website Downloader</div>
+    <div class="sub">Save any site, signed-in pages included</div>
+  </div>
+  <span class="badge">v1.3</span>
+</header>
+
+<!-- Current site and session -->
+<section class="site" aria-label="Current site">
+  <img id="site-icon" class="site-icon hidden" alt="" />
+  <div id="site-host" class="site-host">Loading…</div>
+  <span id="session-pill" class="pill">Checking session…</span>
+  <button id="refresh-session" class="icon-btn" title="Re-check session" aria-label="Re-check session">↻</button>
+</section>
+
+<!-- Presets -->
+<nav class="presets" aria-label="Presets">
+  <button class="preset" data-preset="single">Single page<small>just this page</small></button>
+  <button class="preset" data-preset="section">This section<small>current folder</small></button>
+  <button class="preset" data-preset="full">Full site<small>sitemap + links</small></button>
+  <button class="preset" data-preset="signedin">Signed-in area<small>session + render</small></button>
+</nav>
+
+<!-- Inline notifications -->
+<div id="notification-bar" class="notice hidden" role="status" aria-live="polite">
+  <span id="notification-text"></span>
+</div>
+
+<!-- Live run panel -->
+<section id="run-card" class="card hidden" aria-live="polite">
+  <div class="card-head">
+    <span class="card-title">Downloading</span>
+    <span id="run-phase" class="phase">Starting…</span>
+    <span id="run-percent" class="percent">0%</span>
+  </div>
+  <div class="bar"><div id="run-bar"></div></div>
+  <div class="stats">
+    <div class="stat"><b id="run-pages">0</b><span>Pages</span></div>
+    <div class="stat"><b id="run-found">0</b><span>Found</span></div>
+    <div class="stat"><b id="run-assets">0</b><span>Files</span></div>
+    <div class="stat err"><b id="run-errors">0</b><span>Errors</span></div>
+  </div>
+  <div class="timing">
+    <span>Elapsed <span id="run-elapsed">0s</span></span>
+    <span id="run-eta">Estimating time…</span>
+  </div>
+  <div class="btn-row">
+    <button id="stop-download" class="btn" title="Stop crawling and save what has been collected">⏸ Stop &amp; save</button>
+    <button id="cancel-download" class="btn danger" title="Stop and discard everything">Cancel</button>
+  </div>
+</section>
+
+<!-- Result panel -->
+<section id="result-card" class="card hidden" aria-live="polite">
+  <div class="card-head">
+    <span id="result-title" class="card-title">Done</span>
+    <button id="dismiss-result" class="link-btn">Dismiss</button>
+  </div>
+  <div id="result-summary" class="summary"></div>
+  <ul id="result-warnings" class="warn-list hidden"></ul>
+  <div class="btn-row">
+    <button id="skip-zip-download" class="btn hidden">Save files individually</button>
+    <button id="toggle-errors" class="btn ghost hidden">Show errors</button>
+  </div>
+  <div id="error-list" class="err-list hidden"></div>
+</section>
+
+<!-- Settings tabs -->
+<nav class="tabs" role="tablist">
+  <button class="tab-btn active" data-tab="crawl" role="tab">Crawl</button>
+  <button class="tab-btn" data-tab="output" role="tab">Output</button>
+  <button class="tab-btn" data-tab="session" role="tab">Session</button>
+  <button class="tab-btn" data-tab="advanced" role="tab">Advanced</button>
+  <button class="tab-btn" data-tab="proxy" role="tab">Proxy</button>
+  <button class="tab-btn" data-tab="logs" role="tab">Logs</button>
+</nav>
+
+<!-- Crawl -->
+<section class="panel active" data-tab="crawl">
+  <div class="field">
+    <label class="lbl" for="max-depth">How many links deep</label>
+    <select id="max-depth">
+      <option value="0">0 · Only this page</option>
+      <option value="1" selected>1 · Pages linked from here</option>
+      <option value="2">2 · Two clicks away</option>
+      <option value="3">3 · Three clicks away</option>
+      <option value="5">5 · Deep crawl</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label class="lbl" for="max-pages">Maximum pages</label>
+    <div class="range-row">
+      <input type="range" id="max-pages" min="1" max="500" step="1" value="10" />
+      <span id="max-pages-label" class="range-value">10 pages</span>
+    </div>
+  </div>
+
+  <label class="toggle-row">
+    <span class="txt">Find pages via sitemap.xml<small>Also reads robots.txt for sitemap locations</small></span>
+    <span class="switch"><input type="checkbox" id="use-sitemap" checked /><span class="slider"></span></span>
+  </label>
+
+  <div class="field" style="margin-top: 14px">
+    <label class="lbl" for="path-prefix">Only follow paths starting with</label>
+    <input type="text" id="path-prefix" placeholder="e.g. /docs/ (leave empty for the whole site)" />
+  </div>
+
+  <div class="field">
+    <label class="lbl" for="skip-patterns">Skip links containing</label>
+    <textarea id="skip-patterns" rows="2">logout, log-out, signout, sign-out, sign_out</textarea>
+    <p class="hint">Comma or line separated. Added to default skip patterns. Stops the crawl from signing you out.</p>
+  </div>
+</section>
+
+<!-- Output -->
+<section class="panel" data-tab="output">
+  <label class="toggle-row">
+    <span class="txt">Save as one ZIP<small>Everything in a single archive</small></span>
+    <span class="switch"><input type="checkbox" id="zip-mode" checked /><span class="slider"></span></span>
+  </label>
+  <label class="toggle-row">
+    <span class="txt" id="folder-structure-label">Preserve folder structure (ZIP only)<small>Mirror the site's directory layout</small></span>
+    <span class="switch"><input type="checkbox" id="folder-structure" checked /><span class="slider"></span></span>
+  </label>
+
+  <div class="field" style="margin-top: 14px">
+    <label class="lbl" for="zip-filename">ZIP name</label>
+    <input type="text" id="zip-filename" placeholder="Auto: hostname and date" />
+    <p id="output-preview" class="hint"></p>
+  </div>
+</section>
+
+<!-- Session -->
+<section class="panel" data-tab="session">
+  <div class="session-box">
+    <div class="top">
+      <span class="lbl" style="margin: 0">Cookies for this site</span>
+      <span id="cookie-count" class="hint" style="margin: 0"></span>
+    </div>
+    <div id="cookie-list" class="chips"></div>
+    <div class="session-actions">
+      <button id="open-login" class="btn">Open site to sign in ↗</button>
+    </div>
+    <p class="hint">Downloads use the same browser session as this tab, so pages behind a login are included when you're signed in.</p>
+  </div>
+
+  <label class="toggle-row">
+    <span class="txt">Use my browser session<small>Send your cookies with every request</small></span>
+    <span class="switch"><input type="checkbox" id="use-cookies" checked /><span class="slider"></span></span>
+  </label>
+
+  <div class="field" style="margin-top: 14px">
+    <label class="lbl" for="import-cookies">Import cookies</label>
+    <textarea id="import-cookies" rows="2" placeholder="sessionid=abc123; csrftoken=xyz"></textarea>
+    <div class="btn-row" style="margin-top: 8px">
+      <button id="apply-cookies" class="btn">Add to browser for this site</button>
+    </div>
+    <p class="hint">Use this when you already have a session token. Values are not saved by the extension.</p>
+  </div>
+
+  <div class="field">
+    <label class="lbl" for="custom-headers">Extra request headers</label>
+    <textarea id="custom-headers" rows="3" placeholder='{"Authorization": "Bearer token"}'></textarea>
+    <p class="hint">A JSON object, e.g. <code>{"Authorization": "Bearer token"}</code></p>
+  </div>
+</section>
+
+<!-- Advanced -->
+<section class="panel" data-tab="advanced">
+  <div class="field">
+    <label class="lbl" for="concurrent-requests">Parallel requests</label>
+    <select id="concurrent-requests">
+      <option value="1">1 · Very gentle</option>
+      <option value="2">2 · Gentle on the server</option>
+      <option value="4" selected>4 · Balanced</option>
+      <option value="8">8 · Fast</option>
+      <option value="16">16 · Maximum</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label class="lbl" for="file-size-limit">Skip files larger than</label>
+    <select id="file-size-limit">
+      <option value="5">5 MB</option>
+      <option value="10" selected>10 MB</option>
+      <option value="25">25 MB</option>
+      <option value="50">50 MB</option>
+      <option value="100">100 MB</option>
+    </select>
+  </div>
+
+  <label class="toggle-row">
+    <span class="txt">Render JavaScript pages<small>Loads each page and waits for scripts, so JS menus are followed</small></span>
+    <span class="switch"><input type="checkbox" id="dynamic-content" /><span class="slider"></span></span>
+  </label>
+
+  <div class="field" style="margin-top: 14px">
+    <label class="lbl" for="render-wait">Wait for each page to render</label>
+    <select id="render-wait">
+      <option value="1000">1 second</option>
+      <option value="2000" selected>2 seconds</option>
+      <option value="4000">4 seconds</option>
+      <option value="8000">8 seconds</option>
+    </select>
+    <p class="hint">Only used when rendering JavaScript pages.</p>
+  </div>
+
+  <div class="field" style="margin-top: 14px">
+    <label class="lbl" for="user-agent">Custom User-Agent (Spoofing)</label>
+    <input type="text" id="user-agent" placeholder="Leave empty for default browser UA" />
+    <p class="hint">Overrides the User-Agent string sent with requests.</p>
+  </div>
+
+  <label class="toggle-row">
+    <span class="txt">Memory optimisation<small>Pause briefly between batches on large sites</small></span>
+    <span class="switch"><input type="checkbox" id="memory-optimization" checked /><span class="slider"></span></span>
+  </label>
+</section>
+
+<!-- Proxy -->
+<section class="panel" data-tab="proxy">
+  <p class="hint" style="margin: 0 0 12px">
+    Only needed if a site blocks direct requests from the browser. Host the PHP script on your own server first.
+  </p>
+  <label class="toggle-row">
+    <span class="txt">Route cross-site requests through my proxy<small>Same-site pages never use the proxy</small></span>
+    <span class="switch"><input type="checkbox" id="use-proxy" /><span class="slider"></span></span>
+  </label>
+  <div class="field" style="margin-top: 14px">
+    <label class="lbl" for="server-url">Proxy URL</label>
+    <input type="url" id="server-url" placeholder="https://yoursite.com/downloader-proxy.php" />
+  </div>
+  <label class="toggle-row">
+    <span class="txt">Download the PHP script when enabled<small>Ticking this downloads a ready-to-upload file</small></span>
+    <span class="switch"><input type="checkbox" id="generate-php" /><span class="slider"></span></span>
+  </label>
+  <div class="btn-row" style="margin-top: 12px">
+    <button id="generate-php-btn" class="btn">📄 Download PHP proxy script</button>
+  </div>
+</section>
+
+<!-- Logs -->
+<section class="panel" data-tab="logs">
+  <div class="field">
+    <label class="lbl">Execution Logs</label>
+    <textarea id="log-display" rows="10" readonly placeholder="No logs yet..."></textarea>
+  </div>
+  <div class="btn-row">
+    <button id="export-logs" class="btn">Export as Markdown</button>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+  <button id="start-download" class="start">🚀 Download site</button>
+</footer>
+
+<script src="popup.js"></script>
+</body>
+</html>
